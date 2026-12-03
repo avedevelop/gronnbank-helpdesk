@@ -5,6 +5,8 @@ export default function App() {
   const [tickets, setTickets] = useState([]);
   const [title, setTitle] = useState("");
   const [editingId, setEditingId] = useState(null);
+  const [priority, setPriority] = useState("normal");
+  const [highOnly, setHighOnly] = useState(false);  
 
   useEffect(() => {
     fetch("/api/tickets")
@@ -19,7 +21,7 @@ export default function App() {
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ title }),
+      body: JSON.stringify({ title, priority }),
     });
 
     if (!response.ok) return;
@@ -27,6 +29,7 @@ export default function App() {
     const newTicket = await response.json();
     setTickets([...tickets, newTicket]);
     setTitle("");
+    setPriority("normal");
   }
 
   async function changeStatus(id, newStatus) {
@@ -55,22 +58,23 @@ export default function App() {
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ title }),
+      body: JSON.stringify({ title, priority }),
     });
 
     if (!response.ok) return;
 
-    const updatedTickets = tickets.map(ticket => {
-      if (ticket.id === editingId) {
-        return { ...ticket, title };
-      }
-      return ticket;
-    })
-    setTickets(updatedTickets);
+    const updatedTicket = await response.json();
+    setTickets(current => current.map(ticket =>
+      ticket.id === editingId ? updatedTicket : ticket
+    ));
     setEditingId(null);
     setTitle(""); 
+    setPriority("normal");
   }
 
+  const visibleTickets = highOnly
+    ? tickets.filter(ticket => ticket.priority === "high")
+    : tickets;
 
   return <>
     <h1>Brukerstøtte</h1>
@@ -80,6 +84,23 @@ export default function App() {
       onChange={(e) => setTitle(e.target.value)} 
       placeholder="Sakstittel"
     />
+
+    <label>
+      Prioritet
+      <select value={priority} onChange={event => setPriority(event.target.value)}>
+        <option value="normal">Normal</option>
+        <option value="high">Høy</option>
+      </select>
+    </label>
+
+    <label>
+      <input
+        type="checkbox"
+        checked={highOnly}
+        onChange={event => setHighOnly(event.target.checked)}
+      />
+      Vis bare saker med høy prioritet
+    </label>
 
     {editingId === null && (
       <button onClick={() => addTicket(title)}>
@@ -93,9 +114,9 @@ export default function App() {
       </button>
     )}
 
-    {tickets.map(ticket => (
+    {visibleTickets.map(ticket => (
       <p className="ticket-row" key={ticket.id}>
-        {ticket.title} - {ticket.status}
+        {ticket.title} - {ticket.status}, {ticket.priority === "high" ? "Høy prioritet" : "Normal prioritet"}
 
         {ticket.status === "Ny" && (
           <button onClick={() => changeStatus(ticket.id, "Under behandling")}>
@@ -111,7 +132,8 @@ export default function App() {
 
         <button onClick={() => {
           setEditingId(ticket.id); 
-          setTitle(ticket.title)}}>
+          setTitle(ticket.title);
+          setPriority(ticket.priority ?? "normal")}}>
           Rediger
         </button>
       </p>

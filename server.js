@@ -27,7 +27,7 @@ app.get("/api/health", (req, res) => {
 
 app.get("/api/tickets", (req, res) => {
     const tickets = db.prepare(
-    "SELECT id, title, status FROM tickets ORDER BY id"
+    "SELECT id, title, status, priority FROM tickets ORDER BY id"
     ).all();
     res.json(tickets);
 })
@@ -40,10 +40,16 @@ app.post("/api/tickets", (req, res) => {
     }
 
     // sett inn tittelen som en parameter i sql spørringen
+    const priority = req.body?.priority ?? "normal";
+
+    if (priority !== "normal" && priority !== "high") {
+        return res.status(400).json({ error: "ugyldig prioritet" });
+    }
+
     const ticket = db.prepare(
-        "INSERT INTO tickets (title) VALUES (?) RETURNING id, title, status"
-    ).get(title.trim());
-    
+        "INSERT INTO tickets (title, priority) VALUES (?, ?) RETURNING id, title, status, priority"
+    ).get(title.trim(), priority);
+
     res.status(201).json(ticket);
 });
 
@@ -51,13 +57,20 @@ app.patch("/api/tickets/:id", (req, res) => {
     const id = Number(req.params.id);
     const status = req.body?.status;
     const title = req.body?.title;
+    const priority = req.body?.priority;
+
+    if(priority !== undefined && priority !== "normal" && priority !== "high") {
+        return res.status(400).json({ error: "Ugyldig prioritet" });
+    }
+
     const updatedTicket = db.prepare(`
         UPDATE tickets
         SET title = COALESCE(?, title),
-            status = COALESCE(?, status)
+            status = COALESCE(?, status),
+            priority = COALESCE(?, priority)
         WHERE id = ?
-        RETURNING id, title, status 
-    `).get(title ?? null, status ?? null, id);
+        RETURNING id, title, status, priority 
+    `).get(title ?? null, status ?? null, priority ?? null, id);
 
     if (!updatedTicket) {
         return res.status(404).json({ error: "Fant ikke saken" });
