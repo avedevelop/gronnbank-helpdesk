@@ -13,6 +13,14 @@ db.exec(`
     )
 `);
 
+// legg til prioritet i databaser som ble opprettet før denne endringen
+const columns = db.prepare("PRAGMA table_info(tickets)").all();
+const hasPriority = columns.some(column => column.name === "priority");
+
+if (!hasPriority) {
+    db.exec("ALTER TABLE tickets ADD COLUMN priority TEXT NOT NULL DEFAULT 'normal'");
+}
+
 app.get("/api/health", (req, res) => {
     res.json({ ok: true });
 });
